@@ -25,14 +25,28 @@ public class SystolicMatrix {
         return copy;
     }
     public SystolicMatrix(double[][] matrixA, double[][] matrixB) {
+        validateMatrix(matrixA, matrixB, 0);
         if (matrixA.length != matrixB.length && matrixA[0].length != matrixB[0].length) {
             throw new IllegalArgumentException("Matrices A and B must have the same square dimension");
         }
         this.matrixA = copyMatrix(matrixA);
         this.matrixB = copyMatrix(matrixB);
         this.size = matrixA.length;
-        this.cycles = 3 * size - 1;
+        this.cycles = 3 * size - 2;
         reset();
+    }
+
+    private static void validateMatrix(double[][] matrixA, double[][] matrixB, int expected) {
+        int a = matrixA.length;
+        int b = matrixB.length;
+        if (a == 0 || a != b || (expected > 0 && expected != a)) {
+            throw new IllegalArgumentException("Matrices must be square and of equal size.");
+        }
+        for (int i = 0; i < a; i++) {
+            if (matrixA[i].length != a || matrixB[i].length != a) {
+                throw new IllegalArgumentException("Matrices must be square and of equal size.");
+            }
+        }
     }
 
     public void reset(){
@@ -48,9 +62,15 @@ public class SystolicMatrix {
         }
     }
     public void setMatrices(double[][] newA, double[][] newB){
+        validateMatrix(newA, newB, 0);
         if (newA.length != newB.length && newA[0].length != matrixB[0].length) {
-        throw new IllegalArgumentException("Matrices A and B must have the same square dimension");
-    }
+            throw new IllegalArgumentException("Matrices A and B must have the same square dimension");
+        }
+        for (int i = 0; i < size; i++) {
+            if (newA[i].length != size || newB[i].length != size) {
+                throw new IllegalArgumentException("The size of matrices must be " + size + "x" + size + ".");
+            }
+        }
         this.matrixA = copyMatrix(newA);
         this.matrixB = copyMatrix(newB);
         reset();
@@ -67,56 +87,50 @@ public class SystolicMatrix {
         return String.format("%.1f", num);
     }
 
-    public boolean stepCycle() {
+    public void stepCycle() {
         if (isFinished()) {
-            return false;
+            return;
         }
+        int stepIndex = currentCycle;
         currentCycle++;
-        int stepIndex = currentCycle - 1;
         double[][] nextAIn = new double[size][size];
         double[][] nextBIn = new double[size][size];
-        for (int i = 0; i < size; i++) {
-            int j = stepIndex - i;
-            if (j >= 0 && j < size) {
-                aIn[0][i] = matrixA[i][j];
-            } else {
-                aIn[0][i] = 0;
-            }
-            int k = stepIndex - i;
-            if (k >= 0 && k < size) {
-                bIn[0][i] = matrixB[i][k];
-            } else {
-                bIn[0][i] = 0;
+        for(int i = 0; i < size; i++){
+            for(int j = 0; j < size; j++){
+                if (j == 0){
+                    int kA = stepIndex - i;
+                    if(kA >= 0 && kA < size){
+                        nextAIn[i][0] = matrixA[i][kA];
+                    } else {
+                        nextAIn[i][0] = 0.0;
+                    }
+                } else {
+                    nextAIn[i][j] = aIn[i][j - 1];
+                }
+                if (i == 0){
+                    int kA = stepIndex - j;
+                    if (kA >= 0 && kA < size){
+                        nextBIn[0][j] = matrixB[kA][j];
+                    } else {
+                        nextBIn[0][j] = 0.0;
+                    }
+                } else {
+                    nextBIn[i][j] = bIn[i - 1][j];
+                }
             }
         }
-        for (int i = 0; i < size; i++) {
-            for (int j = 0; j < size; j++) {
+        aIn = nextAIn;
+        bIn = nextBIn;
+        for(int i = 0; i < size; i++){
+            for(int j = 0; j < size; j++){
                 double aVal = aIn[i][j];
                 double bVal = bIn[i][j];
                 double prevC = accumulatorC[i][j];
-                if (aVal != 0.0 || bVal != 0.0) {
-                    lastOperations[i][j] = String.format("%s + %s*%s",
-                            formatNum(prevC), formatNum(aVal), formatNum(bVal));
-                } else {
-                    lastOperations[i][j] = String.format("c=%s (idle)", formatNum(prevC));
-                }
-                if (j + 1 < size) {
-                    nextAIn[i][j + 1] = aVal;
-                }
-                if (i + 1 < size) {
-                    nextBIn[i + 1][j] = bVal;
-                }
+                accumulatorC[i][j] = prevC + aVal * bVal;
+                lastOperations[i][j] = String.format("%s + %s*%s",
+                        formatNum(prevC), formatNum(aVal), formatNum(bVal));
             }
         }
-        for (int i = 0; i < size; i++) {
-            if (i + 1 > size) {
-                System.arraycopy(nextAIn[i], 1, aIn[i], 1, size - 1);
-            }
-        }
-        for (int i = 1; i < size; i++) {
-            System.arraycopy(nextBIn[i], 0, bIn[i], 0, size);
-        }
-        return true;
     }
 
     public int getSize(){
@@ -154,5 +168,4 @@ public class SystolicMatrix {
     public String getLastOperation(int i, int j) {
         return lastOperations[i][j];
     }
-
 }
